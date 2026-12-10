@@ -2,18 +2,18 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#14246b">
+<meta name="theme-color" content="#2b3342">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="توصيلة كابتن"><title>توصيلة كابتن</title>
+<meta name="apple-mobile-web-app-title" content="توصيلة إدارة"><title>توصيلة — لوحة التحكم</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
 *{box-sizing:border-box}[hidden]{display:none!important}
 body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:#f1f4fa;color:#131a33}
-header{background:#14246b;color:#fff;padding:18px;text-align:center}h1{margin:0;font-size:22px}
+header{background:#2b3342;color:#fff;padding:18px;text-align:center}h1{margin:0;font-size:22px}
 main{max-width:520px;margin:0 auto;padding:16px}
 .card{background:#fff;border-radius:14px;padding:14px;margin-bottom:12px;box-shadow:0 2px 10px rgba(15,60,55,.08)}
 label{display:block;font-weight:700;font-size:14px;margin:12px 0 5px}
@@ -30,29 +30,19 @@ button:disabled{opacity:.6}
 </style>
 </head>
 <body>
-<header><h1>توصيلة كابتن</h1></header>
+<header><h1>توصيلة — لوحة التحكم</h1></header>
 <main>
-<form id="auth" class="card">
-<label for="phone">رقم الموبايل</label><input id="phone" type="tel" required dir="ltr">
-<label for="pass">كلمة السر (8 حروف أو أرقام على الأقل)</label><input id="pass" type="password" required minlength="8" dir="ltr">
-<button id="in">دخول</button><button type="button" class="alt" id="up">سواق جديد — اعمل حساب</button>
+<form id="login" class="card">
+<label for="email">الإيميل</label><input id="email" type="email" required dir="ltr" autocomplete="username">
+<label for="pass">كلمة السر</label><input id="pass" type="password" required dir="ltr" autocomplete="current-password">
+<button id="loginBtn">دخول</button>
 </form>
-<form id="reg" class="card" hidden>
-<label for="name">الاسم بالكامل</label><input id="name" required minlength="3" maxlength="60">
-<label for="wallet">رقم المحفظة (فودافون كاش)</label><input id="wallet" type="tel" required dir="ltr">
-<label for="gender">أنا</label><select id="gender"><option value="male">سائق</option><option value="female">سائقة (أقبل طلبات خدمة السيدات)</option></select>
-<label for="vehicle">نوع المركبة</label><select id="vehicle"></select>
-<label for="plate">رقم اللوحة</label><input id="plate" required minlength="2" maxlength="30">
-<label for="photo_path">صورتك الشخصية</label><input id="photo_path" type="file" accept="image/*" required>
-<label for="vehicle_photo_path">صورة المركبة</label><input id="vehicle_photo_path" type="file" accept="image/*" required>
-<label for="plate_photo_path">صورة اللوحة</label><input id="plate_photo_path" type="file" accept="image/*" required>
-<label for="license_photo_path">صورة الرخصة</label><input id="license_photo_path" type="file" accept="image/*" required>
-<button id="send">إرسال الطلب</button>
-</form>
-<div id="state" class="card" hidden></div>
-<div id="dash" hidden></div>
+<div id="app" hidden>
+<div class="tabs"><button data-tab="rides">الطلبات</button><button data-tab="drivers" class="alt">السواقين</button><button data-tab="phone" class="alt">طلب تليفون</button><button data-tab="prices" class="alt">الأسعار</button></div>
+<div class="row"><button type="button" class="alt" id="refresh">تحديث</button><button type="button" class="alt" id="logout">خروج</button></div>
+<div id="list" style="margin-top:12px"></div>
+</div>
 <div id="msg" class="msg" role="status"></div>
-<button type="button" class="alt" id="logout" hidden>خروج</button>
 </main>
 <script>
 const db = window.supabase && window.supabase.createClient("https://zxnfqxqbhwlsisyjliiy.supabase.co", "sb_publishable_TdYIOYuEROONmbN-jx4xeQ_vAcI46a-");
@@ -60,7 +50,7 @@ const $ = (id) => document.getElementById(id);
 const digits = (s) => s.replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/\s/g, "");
 function say(text, ok) { $("msg").textContent = text; $("msg").className = ok ? "msg ok" : "msg"; }
 function friendly(m) {
-  const t = { "price out of range": "السعر خارج الحد المسموح", "ride not available": "الطلب لم يعد متاحاً", "offer was rejected": "الراكب رفض عرضك", "debt limit reached": "عليك عمولة مستحقة، سدّدها للإدارة الأول", "driver debt limit reached": "السواق وصل لأقصى مديونية", "driver not approved": "السواق غير مقبول", "not approved": "حسابك لسه مش مقبول", "women only": "الطلب ده لخدمة السيدات" };
+  const t = { "price out of range": "السعر خارج الحد المسموح", "ride not available": "الطلب لم يعد متاحاً", "offer was rejected": "الراكب رفض عرضك", "debt limit reached": "عليك عمولة مستحقة، سدّدها للإدارة الأول", "driver debt limit reached": "السواق وصل لأقصى مديونية", "driver not approved": "السواق غير مقبول", "women only": "الطلب ده لخدمة السيدات، اختار سائقة", "bad phone": "رقم الموبايل غير صحيح", "bad fare": "السعر غير صحيح", "missing data": "فيه بيانات ناقصة", "bad name": "الاسم قصير", "not approved": "حسابك لسه مش مقبول" };
   for (const k in t) if (m && m.includes(k)) return t[k];
   return "تعذر التنفيذ: " + m;
 }
@@ -72,139 +62,118 @@ const DOCS = [["photo_path","صورة السواق"],["vehicle_photo_path","صو
 const VEHICLES = ["توك توك","موتوسيكل","اسكوتر","سيارة","تروسيكل"];
 if (!db) say("تعذر تحميل الصفحة، تأكد من الإنترنت");
 
-let user = null;
-VEHICLES.forEach((v) => $("vehicle").append(new Option(v, v)));
-const STATE = { pending:"⏳ طلبك تحت المراجعة", approved:"✅ تمت الموافقة، أهلاً بيك يا كابتن", rejected:"❌ طلبك اترفض، تواصل مع الإدارة", suspended:"⛔ حسابك موقوف، تواصل مع الإدارة" };
-async function show() {
-  const { data } = await db.auth.getSession(); user = data.session && data.session.user;
-  $("auth").hidden = !!user; $("logout").hidden = !user; $("reg").hidden = true; $("state").hidden = true; $("dash").hidden = true; stopDash();
-  if (!user) return;
-  const d = await run(db.from("drivers").select("*").eq("id", user.id).maybeSingle());
-  if (!d) { $("reg").hidden = false; return; }
-  $("state").hidden = false;
-  $("state").replaceChildren(el("h2", STATE[d.status]), el("p", d.name + " — " + d.vehicle), el("p", "مشاوير: " + d.trips_count + " — أرباحك: " + d.earnings + " ج — عمولة عليك: " + d.commission_due + " ج"), button("تحديث", "alt", show));
-  if (d.status === "approved") startDash();
-}
-async function login(isNew) {
-  const phone = digits($("phone").value), password = $("pass").value;
-  if (!/^01[0125][0-9]{8}$/.test(phone)) return say("اكتب رقم موبايل صحيح");
-  if (password.length < 8) return say("كلمة السر 8 على الأقل");
-  say("جاري...", true);
-  const creds = { email: phone + "@tawsila-app.netlify.app", password };
-  try {
-    const data = await run(isNew ? db.auth.signUp(creds) : db.auth.signInWithPassword(creds));
-    if (!data.session) return say("التسجيل لسه مش مفعّل، كلم الإدارة");
-    say(""); await show();
-  } catch (err) { console.error(err); say(isNew ? "تعذر عمل الحساب: " + err.message : "الرقم أو كلمة السر غلط"); }
-}
-$("auth").onsubmit = (e) => { e.preventDefault(); login(false); };
-$("up").onclick = () => login(true);
-function shrink(file) {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.onload = () => { const k = Math.min(1, 1400 / Math.max(img.width, img.height)), c = document.createElement("canvas"); c.width = img.width * k; c.height = img.height * k; c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(img.src); c.toBlob((b) => b ? resolve(b) : reject(new Error("صورة غير صالحة")), "image/jpeg", 0.8); };
-    img.onerror = () => reject(new Error("صورة غير صالحة"));
-    img.src = URL.createObjectURL(file);
-  });
-}
-$("reg").onsubmit = async (e) => {
-  e.preventDefault();
-  const wallet = digits($("wallet").value);
-  if (!/^01[0125][0-9]{8}$/.test(wallet)) return say("رقم المحفظة غير صحيح");
-  $("send").disabled = true; say("جاري رفع الصور...", true);
-  try {
-    const row = { id:user.id, name:$("name").value.trim(), phone:user.email.split("@")[0], wallet_phone:wallet, gender:$("gender").value, vehicle:$("vehicle").value, plate:$("plate").value.trim() };
-    for (const [key] of DOCS) {
-      row[key] = user.id + "/" + key + "-" + Date.now() + ".jpg";
-      await run(db.storage.from("driver-docs").upload(row[key], await shrink($(key).files[0]), { contentType:"image/jpeg" }));
+let tab = "rides";
+const RIDE = { searching:"بيدوّر على سواق", assigned:"مع سواق", completed:"اكتمل", cancelled:"ملغي" };
+const DRIVER = { pending:"مستني موافقتك", approved:"مقبول", rejected:"مرفوض", suspended:"موقوف" };
+async function showRides(box) {
+  const rides = await run(db.from("rides").select("*").order("created_at", { ascending:false }).limit(50));
+  const drivers = await run(db.from("drivers").select("id,name,vehicle,gender,has_app,phone").eq("status","approved"));
+  if (!rides.length) box.append(el("p","مفيش طلبات"));
+  for (const r of rides) {
+    const c = el("div",null,"card");
+    c.append(el("span", RIDE[r.status] || r.status, "badge"), el("p", (r.source === "phone" ? "📞 طلب تليفون — " : "") + (r.women_only ? "🚺 خدمة سيدات — " : "") + new Date(r.created_at).toLocaleString("ar-EG")),
+      el("p", r.rider_name + " — " + r.vehicle + " — " + r.payment_method), link("📞 " + r.rider_phone, "tel:" + r.rider_phone),
+      el("p", "من: " + r.pickup.split(" | ")[0]), el("p", "إلى: " + r.dropoff));
+    if (r.pickup_lat != null) c.append(link("🗺️ المشوار على الخريطة", "https://www.google.com/maps/dir/?api=1&origin=" + Number(r.pickup_lat) + "," + Number(r.pickup_lng) + "&destination=" + Number(r.dropoff_lat) + "," + Number(r.dropoff_lng)),
+      el("p", "المقترح: " + r.fare + " ج — عرض الراكب: " + (r.offered_fare ?? r.fare) + " ج — العمولة: " + r.commission_amount + " ج" + (r.agreed_fare != null ? " — المتفق عليه: " + r.agreed_fare + " ج" : "")));
+    if (r.driver_name) c.append(el("p","السواق: " + r.driver_name), link("📞 " + r.driver_phone, "tel:" + r.driver_phone));
+    const save = async (v) => { await run(db.from("rides").update(v).eq("id", r.id)); await load(); };
+    if (r.status === "searching") {
+      const s = el("select"); s.append(new Option("اختار سواق", ""));
+      drivers.filter((d) => d.vehicle === r.vehicle && (!r.women_only || d.gender === "female")).forEach((d) => s.append(new Option(d.name + (d.has_app ? "" : " (تليفون)"), d.id)));
+      c.append(s, button("حوّل للسواق", "", async () => { if (!s.value) return say("اختار سواق الأول"); await save({ driver_id:s.value, status:"assigned" }); }));
+      c.append(button("📋 انسخ رسالة للسواق", "alt", async () => { const f = r.agreed_fare ?? r.offered_fare ?? r.fare; const t = "توصيلة 🛺\nمن: " + r.pickup.split(" | ")[0] + "\nإلى: " + r.dropoff + "\nالسعر: " + f + " جنيه\nالراكب: " + r.rider_name + " " + r.rider_phone + (r.women_only ? "\n(خدمة سيدات)" : ""); try { await navigator.clipboard.writeText(t); say("اتنسخت، ابعتها واتساب للسواق ✅", true); } catch (e) { prompt("انسخ الرسالة:", t); } }));
     }
-    await run(db.from("drivers").insert([row]));
-    say("تم إرسال طلبك ✅", true); await show();
-  } catch (err) { console.error(err); say("تعذر الإرسال: " + err.message); }
-  $("send").disabled = false;
-};
-let dashTab = "open", dashTimer = null, seenIds = null, alertOn = false, audioCtx = null, wakeLock = null, titleTimer = null;
-function beepOnce(at, freq) {
-  const o = audioCtx.createOscillator(), g = audioCtx.createGain(), t = audioCtx.currentTime + at;
-  o.type = "square"; o.frequency.value = freq; o.connect(g); g.connect(audioCtx.destination);
-  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.5, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.28);
-  o.start(t); o.stop(t + 0.3);
-}
-function ringAlert() {
-  if (navigator.vibrate) navigator.vibrate([500, 200, 500, 200, 500, 200, 500]);
-  if (audioCtx) { try { for (let i = 0; i < 6; i++) beepOnce(i * 0.4, i % 2 ? 1175 : 880); } catch (e) {} }
-  clearInterval(titleTimer); let n = 0; const base = "توصيلة كابتن";
-  titleTimer = setInterval(() => { document.title = n++ % 2 ? base : "🔔 طلب جديد!"; if (n > 20) { clearInterval(titleTimer); document.title = base; } }, 700);
-}
-async function holdScreen() { try { if (navigator.wakeLock && alertOn && !wakeLock) { wakeLock = await navigator.wakeLock.request("screen"); wakeLock.addEventListener("release", () => { wakeLock = null; }); } } catch (e) {} }
-document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") holdScreen(); });
-function alertButton() {
-  const b = button(alertOn ? "🔔 التنبيه شغال (اضغط لإيقافه)" : "🔕 اضغط لتفعيل التنبيه الصوتي والاهتزاز", alertOn ? "alt" : "", async () => {
-    alertOn = !alertOn;
-    if (alertOn) {
-      try { audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)(); await audioCtx.resume(); } catch (e) {}
-      ringAlert(); holdScreen();
-    } else if (wakeLock) { try { await wakeLock.release(); } catch (e) {} wakeLock = null; }
-    await loadDash();
-  });
-  return b;
-}
-const mapTo = (r) => r.pickup_lat == null ? null : "https://www.google.com/maps/dir/?api=1&origin=" + Number(r.pickup_lat) + "," + Number(r.pickup_lng) + "&destination=" + Number(r.dropoff_lat) + "," + Number(r.dropoff_lng);
-function stopDash() { clearInterval(dashTimer); dashTimer = null; seenIds = null; }
-function startDash() {
-  $("dash").hidden = false; stopDash(); loadDash();
-  dashTimer = setInterval(() => { if (document.activeElement.tagName !== "INPUT") loadDash(); }, 8000);
-}
-async function loadDash() {
-  const mine = await run(db.rpc("driver_my_rides"));
-  const open = await run(db.rpc("driver_open_rides"));
-  const ids = new Set(open.map((r) => r.id));
-  if (alertOn && seenIds && [...ids].some((i) => !seenIds.has(i))) ringAlert();
-  seenIds = ids;
-  const active = mine.filter((r) => r.status === "assigned").length;
-  const tabs = el("div", null, "tabs");
-  const t1 = button("طلبات متاحة (" + open.length + ")", dashTab === "open" ? "" : "alt", async () => { dashTab = "open"; await loadDash(); });
-  const t2 = button("مشاويري (" + active + ")", dashTab === "mine" ? "" : "alt", async () => { dashTab = "mine"; await loadDash(); });
-  tabs.append(t1, t2);
-  const list = el("div");
-  if (dashTab === "open") {
-    if (!open.length) list.append(el("p", "مفيش طلبات دلوقتي، الصفحة بتتحدث لوحدها", "msg ok"));
-    open.forEach((r) => {
-      const c = el("div", null, "card");
-      c.append(el("p", "من: " + r.pickup.split(" | ")[0]), el("p", "إلى: " + r.dropoff), el("p", "المسافة التقريبية " + r.distance_km + " كم — " + r.payment_method),
-        el("p", "سعر الراكب: " + r.rider_price + " جنيه", "badge"), r.women_only ? el("p", "🚺 خدمة سيدات", "badge") : el("span"));
-      const m = mapTo(r); if (m) c.append(link("🗺️ شوف المشوار", m));
-      if (r.my_offer != null) c.append(el("p", r.my_offer_status === "rejected" ? "الراكب رفض عرضك (" + r.my_offer + " ج)" : "عرضك: " + r.my_offer + " جنيه — مستني رد الراكب"));
-      if (r.my_offer_status !== "rejected") {
-        const price = el("input"); price.type = "number"; price.inputMode = "numeric"; price.placeholder = "أو اكتب سعرك" + (r.offer_min != null ? " (من " + r.offer_min + " إلى " + r.offer_max + ")" : ""); price.min = "1";
-        const fixed = r.offer_min != null && r.offer_min === r.offer_max;
-        const acceptBtn = button("اقبل بسعر الراكب (" + r.rider_price + ")", "", async () => { await run(db.rpc("driver_make_offer", { p_ride: r.id, p_price: r.rider_price })); say("اتبعت عرضك ✅", true); await loadDash(); });
-        if (fixed) c.append(el("p", "🛺 سعر ثابت للمشاوير داخل البلد", "badge"), acceptBtn);
-        else c.append(acceptBtn,
-          price, button("ابعت سعري", "alt", async () => {
-            if (!price.value) return say("اكتب السعر الأول");
-            await run(db.rpc("driver_make_offer", { p_ride: r.id, p_price: Number(price.value) })); say("اتبعت عرضك ✅", true); await loadDash();
-          }));
-      }
-      list.append(c);
-    });
-  } else {
-    if (!mine.length) list.append(el("p", "مفيش مشاوير دلوقتي", "msg ok"));
-    mine.forEach((r) => {
-      const c = el("div", null, "card");
-      c.append(el("span", r.status === "assigned" ? "شغال" : "اكتمل", "badge"), el("p", r.rider_name), link("📞 " + r.rider_phone, "tel:" + r.rider_phone),
-        el("p", "من: " + r.pickup.split(" | ")[0]), el("p", "إلى: " + r.dropoff), el("p", "السعر المتفق عليه: " + r.agreed_fare + " ج — " + r.payment_method), el("p", "عمولة التطبيق: " + r.commission_amount + " ج"));
-      const m = mapTo(r); if (m) c.append(link("🗺️ الطريق", m));
-      if (r.status === "assigned") c.append(
-        button("✅ المشوار خلص", "", async () => { if (confirm("المشوار خلص فعلاً؟")) { await run(db.rpc("driver_complete_ride", { p_ride: r.id })); await show(); } }),
-        button("إلغاء وإرجاع الطلب", "bad", async () => { if (confirm("ترجع الطلب للانتظار؟")) { await run(db.rpc("driver_release_ride", { p_ride: r.id })); await loadDash(); } }));
-      list.append(c);
-    });
+    if (r.status === "assigned") c.append(button("المشوار اكتمل", "", () => save({ status:"completed" })), button("رجّعه للانتظار", "alt", () => save({ driver_id:null, status:"searching" })));
+    if (r.status === "searching" || r.status === "assigned") c.append(button("إلغاء الطلب", "bad", async () => { if (confirm("تلغي الطلب؟")) await save({ status:"cancelled" }); }));
+    box.append(c);
   }
-  $("dash").replaceChildren(alertButton(), tabs, list);
 }
-$("logout").onclick = async () => { await db.auth.signOut(); say(""); show(); };
-if (db) show().catch((e) => say(e.message));
+async function showDrivers(box) {
+  const drivers = await run(db.from("drivers").select("*").order("created_at", { ascending:false }));
+  if (!drivers.length) box.append(el("p","مفيش سواقين لسه"));
+  drivers.sort((a,b) => (b.status === "pending") - (a.status === "pending"));
+  const add = el("div",null,"card"); add.append(el("p","➕ إضافة سواق بدون تطبيق (بتتواصل معاه بالتليفون)","badge"));
+  const inp = (label, type) => { const l = el("label", label), i = el("input"); i.type = type || "text"; l.append(i); add.append(l); return i; };
+  const an = inp("الاسم"), ap = inp("رقم موبايله (بيتصل بيه الراكب)", "tel"), apl = inp("رقم اللوحة (اختياري)");
+  const av = el("select"); VEHICLES.forEach((v) => av.append(new Option(v, v)));
+  const ag = el("select"); ag.append(new Option("سائق","male"), new Option("سائقة","female"));
+  add.append(av, ag, button("إضافة السواق", "", async () => {
+    await run(db.rpc("admin_add_phone_driver", { p_name:an.value, p_phone:digits(ap.value), p_vehicle:av.value, p_plate:apl.value, p_gender:ag.value }));
+    say("تمت الإضافة ✅", true); await load();
+  }));
+  box.append(add);
+  for (const d of drivers) {
+    const c = el("div",null,"card");
+    c.append(el("span", DRIVER[d.status] || d.status, "badge"), el("p", (d.has_app ? "" : "📞 بدون تطبيق — ") + (d.gender === "female" ? "🚺 سائقة — " : "") + d.name + " — " + d.vehicle + " — " + d.plate), link("📞 " + d.phone, "tel:" + d.phone),
+      el("p","محفظة: " + d.wallet_phone), el("p","مشاوير: " + d.trips_count + " — أرباحه: " + d.earnings + " ج — عمولة عليه: " + d.commission_due + " ج"));
+    const docs = el("div",null,"docs");
+    if (d.has_app) c.append(button("عرض الصور", "alt", async () => {
+      docs.textContent = "";
+      for (const [key, title] of DOCS) {
+        const { signedUrl } = await run(db.storage.from("driver-docs").createSignedUrl(d[key], 600));
+        const f = el("figure"), a = link("", signedUrl), img = el("img"); img.src = signedUrl; img.alt = title; a.append(img); f.append(a, el("figcaption", title)); docs.append(f);
+      }
+    }), docs);
+    const save = async (v) => { await run(db.from("drivers").update(v).eq("id", d.id)); await load(); };
+    if (d.status !== "approved") c.append(button("✅ موافقة", "", () => save({ status:"approved" })));
+    if (d.status === "pending") c.append(button("❌ رفض", "bad", () => save({ status:"rejected" })));
+    if (d.status === "approved") c.append(button("إيقاف", "bad", () => save({ status:"suspended" })));
+    if (Number(d.commission_due) > 0) c.append(button("استلمت العمولة (" + d.commission_due + " ج)", "alt", async () => { if (confirm("تأكيد استلام العمولة؟")) await save({ commission_due:0 }); }));
+    box.append(c);
+  }
+}
+async function showPrices(box) {
+  const s = await run(db.from("settings").select("rates,commission_rate,max_debt,support_phone,women_extra_pct").eq("id","main").single());
+  const c = el("div",null,"card"), fields = {};
+  const field = (name, value) => { const l = el("label", name), i = el("input"); i.type = "number"; i.min = "0"; i.step = "0.5"; i.value = value; l.append(i); c.append(l); return i; };
+  for (const v of VEHICLES) { c.append(el("p", v, "badge")); fields[v] = { base:field("فتح العداد", s.rates[v].base), per_km:field("سعر الكيلو", s.rates[v].per_km), min:field("أقل سعر", s.rates[v].min), max:field("أقصى سعر", s.rates[v].max) }; }
+  const sp = field("رقم الطلب بالتليفون (يظهر للركاب)", s.support_phone || ""); sp.type = "tel";
+  const wp = field("زيادة خدمة السيدات %", s.women_extra_pct);
+  const rate = field("العمولة %", s.commission_rate), debt = field("أقصى مديونية للسواق (ج)", s.max_debt);
+  c.append(button("حفظ الأسعار", "", async () => {
+    const rates = {};
+    for (const v of VEHICLES) { rates[v] = {}; for (const k in fields[v]) { if (fields[v][k].value === "") throw new Error("فيه خانة فاضية"); rates[v][k] = Number(fields[v][k].value); } }
+    await run(db.from("settings").update({ rates, commission_rate:Number(rate.value), max_debt:Number(debt.value), support_phone:digits(sp.value) || null, women_extra_pct:Number(wp.value) }).eq("id","main"));
+    say("تم الحفظ ✅", true);
+  }));
+  box.append(c);
+}
+async function showPhone(box) {
+  const c = el("div",null,"card"); c.append(el("p","📞 تسجيل طلب جاه بالتليفون","badge"));
+  const inp = (label, type) => { const l = el("label", label), i = el("input"); i.type = type || "text"; l.append(i); c.append(l); return i; };
+  const n = inp("اسم الراكب"), p = inp("موبايل الراكب", "tel"), f = inp("من فين"), t = inp("رايح فين"), price = inp("السعر المتفق عليه (ج)", "number");
+  const v = el("select"); VEHICLES.forEach((x) => v.append(new Option(x, x)));
+  const pay = el("select"); pay.append(new Option("كاش","كاش"), new Option("فودافون كاش","فودافون كاش"));
+  const w = el("input"); w.type = "checkbox"; w.style.width = "auto"; const wl = el("label", "🚺 خدمة سيدات (سائقة فقط) "); wl.append(w);
+  c.append(v, pay, wl, button("سجّل الطلب", "", async () => {
+    await run(db.rpc("admin_create_phone_ride", { p_name:n.value, p_phone:digits(p.value), p_pickup:f.value, p_dropoff:t.value, p_vehicle:v.value, p_women:w.checked, p_fare:Number(price.value), p_payment:pay.value }));
+    say("اتسجل الطلب ✅ دلوقتي حوّله لسواق من تبويب الطلبات", true); tab = "rides"; document.querySelectorAll("[data-tab]").forEach((x) => x.className = x.dataset.tab === "rides" ? "" : "alt"); await load();
+  }));
+  box.append(c);
+}
+let version = 0;
+async function load() {
+  const mine = ++version, box = el("div");
+  try { await ({ rides:showRides, drivers:showDrivers, phone:showPhone, prices:showPrices })[tab](box); if (mine === version) $("list").replaceChildren(box); }
+  catch (err) { console.error(err); say("تعذر التحميل: " + err.message); }
+}
+async function enter() {
+  const ok = await run(db.rpc("is_admin"));
+  if (!ok) { await db.auth.signOut(); return say("الحساب ده مش مدير"); }
+  $("login").hidden = true; $("app").hidden = false; say(""); await load();
+}
+$("login").onsubmit = async (e) => {
+  e.preventDefault(); $("loginBtn").disabled = true;
+  try { await run(db.auth.signInWithPassword({ email:$("email").value.trim(), password:$("pass").value })); await enter(); }
+  catch (err) { say("تعذر الدخول: " + err.message); }
+  $("loginBtn").disabled = false;
+};
+document.querySelectorAll("[data-tab]").forEach((b) => b.onclick = () => { tab = b.dataset.tab; document.querySelectorAll("[data-tab]").forEach((x) => x.className = x === b ? "" : "alt"); say(""); load(); });
+$("refresh").onclick = load;
+$("logout").onclick = async () => { await db.auth.signOut(); location.reload(); };
+if (db) db.auth.getSession().then(({ data }) => data.session && enter().catch((e) => say(e.message)));
+setInterval(() => { if (!$("app").hidden && tab === "rides" && document.activeElement.tagName !== "SELECT") load(); }, 30000);
 </script>
 <script>if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(function(){});</script>
 </body></html>

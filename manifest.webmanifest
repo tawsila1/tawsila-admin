@@ -1,13 +1,13 @@
 {
- "name": "توصيلة كابتن",
- "short_name": "كابتن",
+ "name": "توصيلة — الإدارة",
+ "short_name": "إدارة",
  "lang": "ar",
  "dir": "rtl",
  "start_url": "./",
  "scope": "./",
  "display": "standalone",
- "background_color": "#14246b",
- "theme_color": "#14246b",
+ "background_color": "#2b3342",
+ "theme_color": "#2b3342",
  "icons": [
   {
    "src": "icon-192.png",
