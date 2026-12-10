@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#14246b">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="توصيلة كابتن"><title>توصيلة كابتن</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:#f1f4fa;color:#131a33}
+header{background:#14246b;color:#fff;padding:18px;text-align:center}h1{margin:0;font-size:22px}
+main{max-width:520px;margin:0 auto;padding:16px}
+.card{background:#fff;border-radius:14px;padding:14px;margin-bottom:12px;box-shadow:0 2px 10px rgba(15,60,55,.08)}
+label{display:block;font-weight:700;font-size:14px;margin:12px 0 5px}
+input,select,button{width:100%;padding:11px;border-radius:10px;border:1px solid #d6dcec;font:inherit;font-size:16px;background:#fff}
+button{background:#2340b0;color:#fff;border:0;font-weight:700;margin-top:10px;cursor:pointer}
+button.alt{background:#fff;color:#2340b0;border:1px solid #2340b0}button.bad{background:#b91c1c}
+button:disabled{opacity:.6}
+.row{display:flex;gap:8px}.row>*{flex:1}
+.tabs{display:flex;gap:6px;margin-bottom:12px}.tabs button{margin:0}
+.msg{text-align:center;font-weight:700;margin:10px 0;color:#b91c1c}.msg.ok{color:#2340b0}
+.badge{display:inline-block;background:#e8edfb;border-radius:20px;padding:3px 10px;font-size:13px;font-weight:700}
+.card p{margin:6px 0;font-size:15px;word-break:break-word}.card a{color:#2340b0;font-weight:700}
+.docs{display:grid;grid-template-columns:1fr 1fr;gap:8px}.docs figure{margin:0;font-size:13px;text-align:center}.docs img{width:100%;height:120px;object-fit:cover;border-radius:8px}
+</style>
+</head>
+<body>
+<header><h1>توصيلة كابتن</h1></header>
+<main>
+<form id="auth" class="card">
+<label for="phone">رقم الموبايل</label><input id="phone" type="tel" required dir="ltr">
+<label for="pass">كلمة السر (8 حروف أو أرقام على الأقل)</label><input id="pass" type="password" required minlength="8" dir="ltr">
+<button id="in">دخول</button><button type="button" class="alt" id="up">سواق جديد — اعمل حساب</button>
+</form>
+<form id="reg" class="card" hidden>
+<label for="name">الاسم بالكامل</label><input id="name" required minlength="3" maxlength="60">
+<label for="wallet">رقم المحفظة (فودافون كاش)</label><input id="wallet" type="tel" required dir="ltr">
+<label for="gender">أنا</label><select id="gender"><option value="male">سائق</option><option value="female">سائقة (أقبل طلبات خدمة السيدات)</option></select>
+<label for="vehicle">نوع المركبة</label><select id="vehicle"></select>
+<label for="plate">رقم اللوحة</label><input id="plate" required minlength="2" maxlength="30">
+<label for="photo_path">صورتك الشخصية</label><input id="photo_path" type="file" accept="image/*" required>
+<label for="vehicle_photo_path">صورة المركبة</label><input id="vehicle_photo_path" type="file" accept="image/*" required>
+<label for="plate_photo_path">صورة اللوحة</label><input id="plate_photo_path" type="file" accept="image/*" required>
+<label for="license_photo_path">صورة الرخصة</label><input id="license_photo_path" type="file" accept="image/*" required>
+<button id="send">إرسال الطلب</button>
+</form>
+<div id="state" class="card" hidden></div>
+<div id="dash" hidden></div>
+<div id="msg" class="msg" role="status"></div>
+<button type="button" class="alt" id="logout" hidden>خروج</button>
+</main>
+<script>
+const db = window.supabase && window.supabase.createClient("https://zxnfqxqbhwlsisyjliiy.supabase.co", "sb_publishable_TdYIOYuEROONmbN-jx4xeQ_vAcI46a-");
+const $ = (id) => document.getElementById(id);
+const digits = (s) => s.replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/\s/g, "");
+function say(text, ok) { $("msg").textContent = text; $("msg").className = ok ? "msg ok" : "msg"; }
+function friendly(m) {
+  const t = { "price out of range": "السعر خارج الحد المسموح", "ride not available": "الطلب لم يعد متاحاً", "offer was rejected": "الراكب رفض عرضك", "debt limit reached": "عليك عمولة مستحقة، سدّدها للإدارة الأول", "driver debt limit reached": "السواق وصل لأقصى مديونية", "driver not approved": "السواق غير مقبول", "not approved": "حسابك لسه مش مقبول", "women only": "الطلب ده لخدمة السيدات" };
+  for (const k in t) if (m && m.includes(k)) return t[k];
+  return "تعذر التنفيذ: " + m;
+}
+function el(tag, text, cls) { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; }
+function button(text, cls, fn) { const b = el("button", text, cls); b.type = "button"; b.onclick = async () => { b.disabled = true; try { await fn(); } catch (err) { console.error(err); say(friendly(err.message)); } b.disabled = false; }; return b; }
+function link(text, href) { const a = el("a", text); a.href = href; a.target = "_blank"; a.rel = "noopener"; return a; }
+async function run(q) { const { data, error } = await q; if (error) throw error; return data; }
+const DOCS = [["photo_path","صورة السواق"],["vehicle_photo_path","صورة المركبة"],["plate_photo_path","صورة اللوحة"],["license_photo_path","صورة الرخصة"]];
+const VEHICLES = ["توك توك","موتوسيكل","اسكوتر","سيارة","تروسيكل"];
+if (!db) say("تعذر تحميل الصفحة، تأكد من الإنترنت");
+
+let user = null;
+VEHICLES.forEach((v) => $("vehicle").append(new Option(v, v)));
+const STATE = { pending:"⏳ طلبك تحت المراجعة", approved:"✅ تمت الموافقة، أهلاً بيك يا كابتن", rejected:"❌ طلبك اترفض، تواصل مع الإدارة", suspended:"⛔ حسابك موقوف، تواصل مع الإدارة" };
+async function show() {
+  const { data } = await db.auth.getSession(); user = data.session && data.session.user;
+  $("auth").hidden = !!user; $("logout").hidden = !user; $("reg").hidden = true; $("state").hidden = true; $("dash").hidden = true; stopDash();
+  if (!user) return;
+  const d = await run(db.from("drivers").select("*").eq("id", user.id).maybeSingle());
+  if (!d) { $("reg").hidden = false; return; }
+  $("state").hidden = false;
+  $("state").replaceChildren(el("h2", STATE[d.status]), el("p", d.name + " — " + d.vehicle), el("p", "مشاوير: " + d.trips_count + " — أرباحك: " + d.earnings + " ج — عمولة عليك: " + d.commission_due + " ج"), button("تحديث", "alt", show));
+  if (d.status === "approved") startDash();
+}
+async function login(isNew) {
+  const phone = digits($("phone").value), password = $("pass").value;
+  if (!/^01[0125][0-9]{8}$/.test(phone)) return say("اكتب رقم موبايل صحيح");
+  if (password.length < 8) return say("كلمة السر 8 على الأقل");
+  say("جاري...", true);
+  const creds = { email: phone + "@tawsila-app.netlify.app", password };
+  try {
+    const data = await run(isNew ? db.auth.signUp(creds) : db.auth.signInWithPassword(creds));
+    if (!data.session) return say("التسجيل لسه مش مفعّل، كلم الإدارة");
+    say(""); await show();
+  } catch (err) { console.error(err); say(isNew ? "تعذر عمل الحساب: " + err.message : "الرقم أو كلمة السر غلط"); }
+}
+$("auth").onsubmit = (e) => { e.preventDefault(); login(false); };
+$("up").onclick = () => login(true);
+function shrink(file) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => { const k = Math.min(1, 1400 / Math.max(img.width, img.height)), c = document.createElement("canvas"); c.width = img.width * k; c.height = img.height * k; c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(img.src); c.toBlob((b) => b ? resolve(b) : reject(new Error("صورة غير صالحة")), "image/jpeg", 0.8); };
+    img.onerror = () => reject(new Error("صورة غير صالحة"));
+    img.src = URL.createObjectURL(file);
+  });
+}
+$("reg").onsubmit = async (e) => {
+  e.preventDefault();
+  const wallet = digits($("wallet").value);
+  if (!/^01[0125][0-9]{8}$/.test(wallet)) return say("رقم المحفظة غير صحيح");
+  $("send").disabled = true; say("جاري رفع الصور...", true);
+  try {
+    const row = { id:user.id, name:$("name").value.trim(), phone:user.email.split("@")[0], wallet_phone:wallet, gender:$("gender").value, vehicle:$("vehicle").value, plate:$("plate").value.trim() };
+    for (const [key] of DOCS) {
+      row[key] = user.id + "/" + key + "-" + Date.now() + ".jpg";
+      await run(db.storage.from("driver-docs").upload(row[key], await shrink($(key).files[0]), { contentType:"image/jpeg" }));
+    }
+    await run(db.from("drivers").insert([row]));
+    say("تم إرسال طلبك ✅", true); await show();
+  } catch (err) { console.error(err); say("تعذر الإرسال: " + err.message); }
+  $("send").disabled = false;
+};
+let dashTab = "open", dashTimer = null, seenIds = null, alertOn = false, audioCtx = null, wakeLock = null, titleTimer = null;
+function beepOnce(at, freq) {
+  const o = audioCtx.createOscillator(), g = audioCtx.createGain(), t = audioCtx.currentTime + at;
+  o.type = "square"; o.frequency.value = freq; o.connect(g); g.connect(audioCtx.destination);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.5, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.28);
+  o.start(t); o.stop(t + 0.3);
+}
+function ringAlert() {
+  if (navigator.vibrate) navigator.vibrate([500, 200, 500, 200, 500, 200, 500]);
+  if (audioCtx) { try { for (let i = 0; i < 6; i++) beepOnce(i * 0.4, i % 2 ? 1175 : 880); } catch (e) {} }
+  clearInterval(titleTimer); let n = 0; const base = "توصيلة كابتن";
+  titleTimer = setInterval(() => { document.title = n++ % 2 ? base : "🔔 طلب جديد!"; if (n > 20) { clearInterval(titleTimer); document.title = base; } }, 700);
+}
+async function holdScreen() { try { if (navigator.wakeLock && alertOn && !wakeLock) { wakeLock = await navigator.wakeLock.request("screen"); wakeLock.addEventListener("release", () => { wakeLock = null; }); } } catch (e) {} }
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") holdScreen(); });
+function alertButton() {
+  const b = button(alertOn ? "🔔 التنبيه شغال (اضغط لإيقافه)" : "🔕 اضغط لتفعيل التنبيه الصوتي والاهتزاز", alertOn ? "alt" : "", async () => {
+    alertOn = !alertOn;
+    if (alertOn) {
+      try { audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)(); await audioCtx.resume(); } catch (e) {}
+      ringAlert(); holdScreen();
+    } else if (wakeLock) { try { await wakeLock.release(); } catch (e) {} wakeLock = null; }
+    await loadDash();
+  });
+  return b;
+}
+const mapTo = (r) => r.pickup_lat == null ? null : "https://www.google.com/maps/dir/?api=1&origin=" + Number(r.pickup_lat) + "," + Number(r.pickup_lng) + "&destination=" + Number(r.dropoff_lat) + "," + Number(r.dropoff_lng);
+function stopDash() { clearInterval(dashTimer); dashTimer = null; seenIds = null; }
+function startDash() {
+  $("dash").hidden = false; stopDash(); loadDash();
+  dashTimer = setInterval(() => { if (document.activeElement.tagName !== "INPUT") loadDash(); }, 8000);
+}
+async function loadDash() {
+  const mine = await run(db.rpc("driver_my_rides"));
+  const open = await run(db.rpc("driver_open_rides"));
+  const ids = new Set(open.map((r) => r.id));
+  if (alertOn && seenIds && [...ids].some((i) => !seenIds.has(i))) ringAlert();
+  seenIds = ids;
+  const active = mine.filter((r) => r.status === "assigned").length;
+  const tabs = el("div", null, "tabs");
+  const t1 = button("طلبات متاحة (" + open.length + ")", dashTab === "open" ? "" : "alt", async () => { dashTab = "open"; await loadDash(); });
+  const t2 = button("مشاويري (" + active + ")", dashTab === "mine" ? "" : "alt", async () => { dashTab = "mine"; await loadDash(); });
+  tabs.append(t1, t2);
+  const list = el("div");
+  if (dashTab === "open") {
+    if (!open.length) list.append(el("p", "مفيش طلبات دلوقتي، الصفحة بتتحدث لوحدها", "msg ok"));
+    open.forEach((r) => {
+      const c = el("div", null, "card");
+      c.append(el("p", "من: " + r.pickup.split(" | ")[0]), el("p", "إلى: " + r.dropoff), el("p", "المسافة التقريبية " + r.distance_km + " كم — " + r.payment_method),
+        el("p", "سعر الراكب: " + r.rider_price + " جنيه", "badge"), r.women_only ? el("p", "🚺 خدمة سيدات", "badge") : el("span"));
+      const m = mapTo(r); if (m) c.append(link("🗺️ شوف المشوار", m));
+      if (r.my_offer != null) c.append(el("p", r.my_offer_status === "rejected" ? "الراكب رفض عرضك (" + r.my_offer + " ج)" : "عرضك: " + r.my_offer + " جنيه — مستني رد الراكب"));
+      if (r.my_offer_status !== "rejected") {
+        const price = el("input"); price.type = "number"; price.inputMode = "numeric"; price.placeholder = "أو اكتب سعرك" + (r.offer_min != null ? " (من " + r.offer_min + " إلى " + r.offer_max + ")" : ""); price.min = "1";
+        const fixed = r.offer_min != null && r.offer_min === r.offer_max;
+        const acceptBtn = button("اقبل بسعر الراكب (" + r.rider_price + ")", "", async () => { await run(db.rpc("driver_make_offer", { p_ride: r.id, p_price: r.rider_price })); say("اتبعت عرضك ✅", true); await loadDash(); });
+        if (fixed) c.append(el("p", "🛺 سعر ثابت للمشاوير داخل البلد", "badge"), acceptBtn);
+        else c.append(acceptBtn,
+          price, button("ابعت سعري", "alt", async () => {
+            if (!price.value) return say("اكتب السعر الأول");
+            await run(db.rpc("driver_make_offer", { p_ride: r.id, p_price: Number(price.value) })); say("اتبعت عرضك ✅", true); await loadDash();
+          }));
+      }
+      list.append(c);
+    });
+  } else {
+    if (!mine.length) list.append(el("p", "مفيش مشاوير دلوقتي", "msg ok"));
+    mine.forEach((r) => {
+      const c = el("div", null, "card");
+      c.append(el("span", r.status === "assigned" ? "شغال" : "اكتمل", "badge"), el("p", r.rider_name), link("📞 " + r.rider_phone, "tel:" + r.rider_phone),
+        el("p", "من: " + r.pickup.split(" | ")[0]), el("p", "إلى: " + r.dropoff), el("p", "السعر المتفق عليه: " + r.agreed_fare + " ج — " + r.payment_method), el("p", "عمولة التطبيق: " + r.commission_amount + " ج"));
+      const m = mapTo(r); if (m) c.append(link("🗺️ الطريق", m));
+      if (r.status === "assigned") c.append(
+        button("✅ المشوار خلص", "", async () => { if (confirm("المشوار خلص فعلاً؟")) { await run(db.rpc("driver_complete_ride", { p_ride: r.id })); await show(); } }),
+        button("إلغاء وإرجاع الطلب", "bad", async () => { if (confirm("ترجع الطلب للانتظار؟")) { await run(db.rpc("driver_release_ride", { p_ride: r.id })); await loadDash(); } }));
+      list.append(c);
+    });
+  }
+  $("dash").replaceChildren(alertButton(), tabs, list);
+}
+$("logout").onclick = async () => { await db.auth.signOut(); say(""); show(); };
+if (db) show().catch((e) => say(e.message));
+</script>
+<script>if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(function(){});</script>
+</body></html>
